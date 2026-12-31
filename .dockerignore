@@ -1,0 +1,16 @@
+.vscode
+.git
+target
+
+node_modules
+dist
+
+.env
+
+.wrangler
+blog.sqlite3*
+
+cms-data
+.env.*
+**/node_modules
+**/dist

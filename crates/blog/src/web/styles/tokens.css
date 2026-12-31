@@ -1,0 +1,41 @@
+@layer tokens {
+  :root {
+    color-scheme: light dark;
+
+    /* Surface */
+    --bg: light-dark(#fff, #000);
+    --surface: light-dark(#f7f9f9, #16181c);
+    --surface-raised: light-dark(#fff, #16181c);
+    --surface-hover: light-dark(#eff3f4, #202327);
+
+    /* Text */
+    --text: light-dark(#0f1419, #e7e9ea);
+    --text-secondary: light-dark(#3b4954, #c4cbd0);
+    --text-muted: light-dark(#536471, #8b9096);
+
+    /* Border */
+    --border-subtle: light-dark(#e1e8ed, #2f3336);
+    --border-control: light-dark(#b9c6cf, #536471);
+    --border-strong: light-dark(#0f1419, #e7e9ea);
+
+    /* Primary accent (monochrome inverse) */
+    --accent-bg: light-dark(#0f1419, #eff3f4);
+    --accent-fg: light-dark(#fff, #0f1419);
+    --accent-hover: light-dark(#272c30, #d7dbdc);
+
+    /* Radius, elevation, layout */
+    --radius-sm: 0.25rem;
+    --radius-md: 0.5rem;
+    --radius-pill: 999px;
+    --shadow: light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 65%));
+    --gutter: clamp(1.25rem, 5vw, 4rem);
+  }
+
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
+}

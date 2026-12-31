@@ -1,0 +1,165 @@
+@layer primitives {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.3rem;
+    padding: 0.35rem 0.85rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease;
+
+    &:focus-visible {
+      outline: 2px solid var(--border-strong);
+      outline-offset: 2px;
+    }
+
+    & svg {
+      pointer-events: none;
+      flex-shrink: 0;
+    }
+  }
+
+  .btn-primary {
+    border-color: var(--accent-bg);
+    background: var(--accent-bg);
+    color: var(--accent-fg);
+
+    &:hover {
+      border-color: var(--accent-hover);
+      background: var(--accent-hover);
+    }
+  }
+
+  .btn-secondary {
+    border-color: var(--border-control);
+    background: var(--surface-raised);
+    color: var(--text);
+    font-weight: 500;
+
+    &:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-hover);
+    }
+  }
+
+  .btn-ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text);
+    font-weight: 400;
+
+    &:hover {
+      border-color: var(--border-subtle);
+      background: var(--surface-hover);
+    }
+  }
+
+  .btn-sm {
+    min-height: 1.95rem;
+    padding: 0.2rem 0.65rem;
+    font-size: 0.78rem;
+  }
+
+  .btn-lg {
+    min-height: 2.6rem;
+    padding: 0.4rem 1.15rem;
+    font-size: 0.875rem;
+  }
+
+  .btn-pill {
+    border-radius: var(--radius-pill);
+  }
+
+  .btn-icon {
+    min-width: 2.3rem;
+    padding-inline: 0.5rem;
+  }
+
+  .control {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.3rem;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--text);
+    accent-color: var(--accent-bg);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 400;
+    line-height: 1.4;
+
+    &:hover {
+      border-color: var(--border-strong);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--border-strong);
+      outline-offset: 1px;
+      border-color: var(--border-strong);
+    }
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.55rem;
+    padding: 0.1rem 0.55rem;
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease;
+
+    &:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+  }
+
+  .chip-active {
+    border-color: var(--accent-bg);
+    background: var(--accent-bg);
+    color: var(--accent-fg);
+
+    &:hover {
+      border-color: var(--accent-hover);
+      background: var(--accent-hover);
+      color: var(--accent-fg);
+    }
+  }
+
+  .chip-exclude {
+    border-style: dashed;
+    border-color: var(--border-strong);
+    background: var(--surface-raised);
+    color: var(--text);
+
+    &:hover {
+      background: var(--surface-hover);
+    }
+  }
+}

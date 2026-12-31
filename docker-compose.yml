@@ -1,0 +1,68 @@
+services:
+  blog:
+    image: ghcr.io/sopisoft/blog:latest
+    pull_policy: always
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      IP: '0.0.0.0'
+      PORT: '3000'
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN}
+      MEDIA_DIR: /content/media
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-2-preview}
+      GEMINI_EMBEDDING_DIM: ${GEMINI_EMBEDDING_DIM:-768}
+      GEMINI_EMBEDDING_MAX_DISTANCE: ${GEMINI_EMBEDDING_MAX_DISTANCE:-0.35}
+    ports:
+      - '${PORT:-3000}:3000'
+    volumes:
+      - blog-data:/data
+      - cms-data:/content:ro
+
+  cms:
+    image: ghcr.io/sopisoft/blog-cms:latest
+    pull_policy: always
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      CMS_IP: '0.0.0.0'
+      CMS_BACKEND_PORT: '3002'
+      CMS_ENROLLMENT: ${CMS_ENROLLMENT:-closed}
+      CMS_ENROLLMENT_SECRET: ${CMS_ENROLLMENT_SECRET:-}
+      CMS_ORIGIN: ${CMS_ORIGIN:-}
+      CMS_PORT: ${CMS_PORT:-3001}
+      CMS_MCP_TOKEN: ${CMS_MCP_TOKEN:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-2-preview}
+      GEMINI_EMBEDDING_DIM: ${GEMINI_EMBEDDING_DIM:-768}
+      GEMINI_EMBEDDING_BATCH_MODE: ${GEMINI_EMBEDDING_BATCH_MODE:-sync}
+    volumes:
+      - blog-data:/data
+      - cms-data:/content
+      - cms-auth:/auth
+
+  cms-ui:
+    image: ghcr.io/sopisoft/blog-cms-ui:latest
+    pull_policy: always
+    restart: unless-stopped
+    depends_on:
+      - cms
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      CMS_UI_IP: '0.0.0.0'
+      CMS_PORT: '3001'
+      CMS_ORIGIN: ${CMS_ORIGIN:-}
+      CMS_API_URL: http://cms:3002
+    ports:
+      - '${CMS_PORT:-3001}:3001'
+
+volumes:
+  blog-data:
+  cms-data:
+  cms-auth:

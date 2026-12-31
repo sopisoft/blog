@@ -1,0 +1,60 @@
+[tools]
+node = "24.10.0"
+pnpm = "10.34.3"
+rust = "1.99.1"
+tinymist = "0.15.14"
+"cargo:maudfmt" = "0.1.9"
+
+[tasks.setup]
+run = "pnpm install --frozen-lockfile"
+
+[tasks.dev]
+alias = "default"
+depends = ["blog", "cms"]
+
+[tasks."site:build"]
+run = "pnpm --filter @blog/site build"
+
+[tasks.blog]
+depends = ["site:build"]
+run = "cargo run --locked --jobs 2 -p blog"
+
+[tasks.cms]
+depends = ["cms:api", "cms:ui"]
+
+[tasks."cms:api"]
+depends = ["site:build"]
+run = "cargo run --locked --jobs 2 -p cms"
+
+[tasks."cms:ui"]
+run = "pnpm --filter @blog/cms-ui dev"
+
+[tasks.build]
+run = ["pnpm build", "cargo build --locked"]
+
+[tasks.lint]
+run = ["pnpm lint", "cargo clippy --workspace --all-targets -- -D warnings"]
+
+[tasks.check]
+run = [
+  "pnpm build",
+  "pnpm format:check",
+  "pnpm lint",
+  "pnpm --filter @blog/cms-ui check",
+  "cargo fmt --all --check",
+  "cargo clippy --workspace --all-targets -- -D warnings",
+  "cargo check --locked",
+]
+
+[tasks.format]
+run = [
+  "maudfmt crates/blog/src/lib.rs crates/blog/src/pages/mod.rs crates/blog/src/pages/index.rs crates/blog/src/pages/search_form.rs crates/blog/src/pages/article.rs",
+  "cargo fmt --all",
+  "pnpm format",
+]
+
+[tasks."test:e2e"]
+run = ["pnpm build", "cargo build --locked -p cms -p blog", "pnpm test:e2e"]
+
+[env]
+_.file = ".env"

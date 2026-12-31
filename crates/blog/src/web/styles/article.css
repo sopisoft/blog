@@ -1,0 +1,166 @@
+@layer components {
+  .article-header {
+    margin-bottom: 2.25rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .article-header h1,
+  article > h1 {
+    width: fit-content;
+    margin: 0.4rem 0 0;
+    font-size: clamp(1.75rem, 4vw, 2.35rem);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.045em;
+  }
+
+  article h2 {
+    margin: 2.25rem 0 0.75rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 1.3rem;
+    letter-spacing: -0.03em;
+  }
+
+  article h3 {
+    margin: 1.75rem 0 0.5rem;
+    font-size: 1.1rem;
+    letter-spacing: -0.02em;
+  }
+
+  article p {
+    margin: 0 0 1.15rem;
+  }
+
+  article ul,
+  article ol {
+    margin: 0 0 1.25rem;
+    padding-inline-start: 1.5rem;
+  }
+
+  article li {
+    margin-block: 0.25rem;
+  }
+
+  article blockquote {
+    margin: 1.25rem 0;
+    padding: 0.6rem 1rem;
+    border-left: 2px solid var(--border-strong);
+    color: var(--text-secondary);
+
+    & p:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  article code {
+    padding: 0.12em 0.35em;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+    font-size: 0.88em;
+  }
+
+  article pre {
+    margin: 1.25rem 0;
+    padding: 1rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    overflow-x: auto;
+    line-height: 1.6;
+
+    & code {
+      padding: 0;
+      background: none;
+      font-size: 0.875rem;
+    }
+  }
+
+  article table {
+    width: 100%;
+    margin: 1.25rem 0;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+  }
+
+  article th,
+  article td {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border-subtle);
+    text-align: start;
+  }
+
+  article th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+
+  article hr {
+    margin: 2rem 0;
+    border: 0;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  article img {
+    display: block;
+    max-inline-size: 100%;
+    block-size: auto;
+    margin: 1.5rem auto;
+  }
+
+  article math[display='block'] {
+    display: block;
+    margin-block: 1.25rem;
+    overflow-x: auto;
+  }
+
+  .post-body {
+    white-space: pre-wrap;
+  }
+
+  blog-embed {
+    display: block;
+  }
+
+  .blog-embed {
+    margin-block: 1.5rem;
+    margin-inline: auto;
+    max-inline-size: 34rem;
+
+    & iframe {
+      display: block;
+      inline-size: 100%;
+      border: 0;
+      border-radius: 0.35rem;
+    }
+
+    & figcaption {
+      margin-block-start: 0.4rem;
+      color: var(--text-muted);
+      font-size: 0.875rem;
+      text-align: start;
+    }
+  }
+
+  .blog-embed-youtube iframe,
+  .blog-embed-niconico iframe,
+  .blog-embed-iframe iframe {
+    aspect-ratio: 16 / 9;
+    block-size: auto;
+  }
+
+  .blog-embed-tweet iframe {
+    block-size: 34rem;
+    border-radius: 12px;
+    background: transparent;
+    /* Keep iframe backdrop transparent: Twitter's embed document uses light color-scheme
+       even with theme=dark, and a mismatched color-scheme forces an opaque white canvas. */
+    color-scheme: light;
+  }
+
+  .blog-embed-tweet iframe[hidden] {
+    display: none;
+  }
+}

@@ -20,4 +20,10 @@
 
 ## MCP
 
-`CMS_MCP_TOKEN`（32 文字以上）を設定すると `POST /mcp`（Bearer 認証）が有効になります。未設定時は無効です。
+以下のいずれか（または両方）を設定すると `POST /mcp` が有効になります。両方未設定時は無効です。
+
+- Bearer トークン認証: `CMS_MCP_TOKEN`（32 文字以上）
+- Cloudflare Access JWT 認証（`Cf-Access-Jwt-Assertion`）:
+  - `CMS_MCP_CF_TEAM_DOMAIN`（例: `https://<team>.cloudflareaccess.com`）
+  - `CMS_MCP_CF_AUD`（Access アプリケーションの AUD タグ）
+  - `CMS_MCP_CF_ALLOWED_USERS`（許可するメールアドレス、カンマ区切り）

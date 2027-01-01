@@ -11,7 +11,7 @@ use tokio::sync::{Mutex, Semaphore};
 
 use crate::{App, auth::Auth, store::Store, sync};
 
-use super::McpToken;
+use super::{McpAuth, auth::McpToken};
 
 const VALID_TOKEN: &str = "0123456789abcdef0123456789abcdef";
 
@@ -35,7 +35,7 @@ fn test_app(token: Option<&str>) -> (TempDir, Arc<App>) {
         origin: auth.canonical_origin(),
         auth,
         store,
-        mcp_token: token.map(|t| McpToken::parse(t).unwrap()),
+        mcp_auth: McpAuth::combine(token.map(|t| McpToken::parse(t).unwrap()), None),
         write: Mutex::new(()),
         previews: Semaphore::new(2),
         lsp_sessions: Arc::new(Semaphore::new(4)),

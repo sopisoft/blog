@@ -28,7 +28,7 @@ pub struct App {
     pub store: Store,
     pub origin: String,
     pub auth: auth::Auth,
-    pub mcp_token: Option<mcp::McpToken>,
+    pub mcp_auth: Option<mcp::McpAuth>,
     pub write: Mutex<()>,
     pub previews: tokio::sync::Semaphore,
     pub lsp_sessions: Arc<tokio::sync::Semaphore>,
@@ -128,12 +128,12 @@ async fn serve() -> Result<()> {
             .unwrap_or_else(|| store.directory.join("auth.json")),
         &store.directory.join("passkeys.json"),
     )?;
-    let mcp_token = mcp::McpToken::from_env()?;
+    let mcp_auth = mcp::McpAuth::from_env()?;
     let state = Arc::new(App {
         origin: auth.canonical_origin(),
         auth,
         store,
-        mcp_token,
+        mcp_auth,
         write: Mutex::new(()),
         previews: tokio::sync::Semaphore::new(2),
         lsp_sessions: Arc::new(tokio::sync::Semaphore::new(4)),

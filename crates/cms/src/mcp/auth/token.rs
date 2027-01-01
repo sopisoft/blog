@@ -44,12 +44,3 @@ impl McpToken {
         bool::from(candidate.ct_eq(&self.0))
     }
 }
-
-/// Per MCP Streamable HTTP security guidelines, reject browser requests whose
-/// `Origin` header does not match the CMS origin (blocks DNS rebinding / CSRF).
-pub fn origin_allowed(headers: &HeaderMap, allowed_origin: &str) -> bool {
-    match headers.get(header::ORIGIN) {
-        None => true,
-        Some(value) => value.to_str().ok() == Some(allowed_origin),
-    }
-}

@@ -19,7 +19,7 @@ use axum::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-pub use auth::McpToken;
+pub use auth::McpAuth;
 
 use crate::{App, AppState};
 
@@ -44,13 +44,13 @@ struct RpcRequest {
 }
 
 async fn handle(State(state): AppState, headers: HeaderMap, body: Bytes) -> Response {
-    let Some(token) = state.mcp_token.as_ref() else {
+    let Some(mcp_auth) = state.mcp_auth.as_ref() else {
         return no_store((StatusCode::NOT_FOUND, "MCP endpoint is not enabled").into_response());
     };
     if !auth::origin_allowed(&headers, &state.origin) {
         return no_store((StatusCode::FORBIDDEN, "Invalid request origin").into_response());
     }
-    if !token.verify(&headers) {
+    if !mcp_auth.verify(&headers).await {
         return no_store(
             (
                 StatusCode::UNAUTHORIZED,

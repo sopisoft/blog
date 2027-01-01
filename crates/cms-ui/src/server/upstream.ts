@@ -9,6 +9,7 @@ const pageRoute = /^\/(?:auth(?:\/keys)?|articles(?:\/[-a-z0-9]+(?:\/history\/[a
 const forwardedHeaders = [
   'accept',
   'authorization',
+  'cf-access-jwt-assertion',
   'content-type',
   'cookie',
   'host',

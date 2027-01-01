@@ -158,3 +158,58 @@ fn overrides_take_precedence_for_included_typ_files() -> Result<()> {
     assert!(!rendered.text.contains("Saved body"), "{}", rendered.text);
     Ok(())
 }
+
+#[test]
+fn resolves_packages_from_package_store() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let media_dir = dir.path().join("media");
+    let pkg_dir = dir.path().join("typst-packages/local/demo/0.1.0");
+    fs::create_dir_all(&media_dir)?;
+    fs::create_dir_all(&pkg_dir)?;
+    fs::write(
+        pkg_dir.join("typst.toml"),
+        "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentrypoint = \"lib.typ\"\n",
+    )?;
+    fs::write(
+        pkg_dir.join("lib.typ"),
+        "#let badge(label) = [Package: #label]\n",
+    )?;
+
+    let rendered = compile(Input {
+        source: "#import \"@local/demo:0.1.0\": badge\n#badge(\"ok\")\n".into(),
+        media: vec![],
+        directory: media_dir,
+        overrides: HashMap::new(),
+    })?;
+    assert!(rendered.text.contains("Package: ok"), "{}", rendered.text);
+    Ok(())
+}
+
+#[test]
+#[ignore = "downloads @preview/cetz from Typst Universe"]
+fn compiles_cetz_diagram_in_html_frame() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let media_dir = dir.path().join("media");
+    fs::create_dir_all(&media_dir)?;
+    let rendered = compile(Input {
+        source: r##"#import "@preview/cetz:0.3.4"
+#let diagram(nodes, edges) = html.frame(cetz.canvas(length: 1cm, {
+  import cetz.draw: *
+  for (start, end) in edges {
+    line(start, end, mark: (end: ">"), stroke: 0.8pt + rgb("#64748b"))
+  }
+  for (x, y, label) in nodes {
+    rect((x - 1.65, y - 0.48), (x + 1.65, y + 0.48), radius: 0.12, fill: rgb("#f1f5f9"), stroke: 0.7pt + rgb("#64748b"))
+    content((x, y), text(size: 9pt, fill: rgb("#172033"), label))
+  }
+}))
+#diagram(((0, 0, [Client]), (4, 0, [CMS])), (((1.65, 0), (2.35, 0)),))
+"##
+        .into(),
+        media: vec![],
+        directory: media_dir,
+        overrides: HashMap::new(),
+    })?;
+    assert!(rendered.html.contains("<svg"), "{}", rendered.html);
+    Ok(())
+}

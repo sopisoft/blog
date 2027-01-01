@@ -1,5 +1,6 @@
 mod embeds;
 mod ogp;
+mod packages;
 mod sanitize;
 #[cfg(test)]
 mod tests;
@@ -44,6 +45,7 @@ pub static FINGERPRINT: LazyLock<String> = LazyLock::new(|| {
         include_bytes!("builtin.typ").as_slice(),
         include_bytes!("mod.rs").as_slice(),
         include_bytes!("ogp.rs").as_slice(),
+        include_bytes!("packages.rs").as_slice(),
         include_bytes!("sanitize.rs").as_slice(),
         include_bytes!("world.rs").as_slice(),
         include_bytes!("embeds.rs").as_slice(),
@@ -101,7 +103,7 @@ pub async fn render_with_overrides(
         .spawn()
         .context("Typst の変換プロセスを起動できませんでした")?;
     let mut stdin = command.stdin.take().unwrap();
-    let output = timeout(Duration::from_secs(12), async move {
+    let output = timeout(Duration::from_secs(30), async move {
         stdin.write_all(&serde_json::to_vec(&input)?).await?;
         drop(stdin);
         Ok::<_, anyhow::Error>(command.wait_with_output().await?)
@@ -151,10 +153,16 @@ pub(super) fn compile(mut input: Input) -> Result<Rendered> {
     let preamble = format!(
         "#let blog-image(id, alt: \"\") = {{ assert((none{images},).contains(id) and id != none, message: \"添付画像が見つかりません\"); html.elem(\"img\", attrs: (src: \"/media/\" + id, alt: alt)) }}\n#let blog-file(path, label: none) = {{ let alias = ({aliases}).find(pair => pair.at(0) == path); assert(alias != none, message: \"バイナリへの参照が見つかりません\"); link(\"/media/\" + alias.at(1), if label == none {{ path }} else {{ label }}) }}\n"
     );
+    let packages_dir = input
+        .directory
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .map(|parent| parent.join("typst-packages"));
     let world = ArticleWorld {
         source: Source::detached(preamble + BUILTIN_IMPORT + &input.source),
         directory: input.directory,
         files,
+        packages: packages::package_store(packages_dir),
         loaded_bytes: AtomicUsize::new(0),
     };
     let compiled = typst::compile::<HtmlDocument>(&world);

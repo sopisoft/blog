@@ -16,7 +16,7 @@ use typst_render::RenderOptions;
 const MAX_TITLE_CHARS: usize = 60;
 const MAX_DESC_CHARS: usize = 90;
 
-static FONTS: LazyLock<FontStore> = LazyLock::new(|| {
+pub(super) static FONTS: LazyLock<FontStore> = LazyLock::new(|| {
     let mut store = FontStore::new();
     store.extend(system());
     store.extend(embedded());

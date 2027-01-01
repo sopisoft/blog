@@ -20,7 +20,7 @@ use typst::{
 
 use crate::{assets::MAX_MEDIA, store::Media};
 
-use super::{BUILTIN_PATH, BUILTIN_SOURCE};
+use super::{BUILTIN_PATH, BUILTIN_SOURCE, ogp::FONTS, packages::PackageStore};
 
 pub struct VirtualFile {
     pub media: Media,
@@ -31,6 +31,7 @@ pub struct ArticleWorld {
     pub source: Source,
     pub directory: PathBuf,
     pub files: HashMap<String, VirtualFile>,
+    pub packages: PackageStore,
     pub loaded_bytes: AtomicUsize,
 }
 
@@ -71,9 +72,7 @@ impl World for ArticleWorld {
     }
 
     fn book(&self) -> &LazyHash<FontBook> {
-        static BOOK: LazyLock<LazyHash<FontBook>> =
-            LazyLock::new(|| LazyHash::new(FontBook::new()));
-        &BOOK
+        FONTS.book()
     }
 
     fn main(&self) -> FileId {
@@ -84,6 +83,9 @@ impl World for ArticleWorld {
         if id == self.main() {
             return Ok(self.source.clone());
         }
+        if matches!(id.root(), VirtualRoot::Package(_)) {
+            return self.packages.source(id);
+        }
         let bytes = self.file(id)?;
         let text = std::str::from_utf8(bytes.as_slice()).map_err(|_| FileError::InvalidUtf8)?;
         Ok(Source::new(id, text.to_owned()))
@@ -93,8 +95,8 @@ impl World for ArticleWorld {
         if id == self.main() {
             return Ok(Bytes::new(self.source.text().as_bytes().to_vec()));
         }
-        if id.root() != &VirtualRoot::Project {
-            return Err(FileError::AccessDenied);
+        if matches!(id.root(), VirtualRoot::Package(_)) {
+            return self.packages.file(id);
         }
         if id.vpath().get_without_slash() == BUILTIN_PATH {
             return Ok(Bytes::new(BUILTIN_SOURCE.as_bytes()));
@@ -106,8 +108,8 @@ impl World for ArticleWorld {
         file.bytes.get_or_init(|| self.load(file)).clone()
     }
 
-    fn font(&self, _index: usize) -> Option<Font> {
-        None
+    fn font(&self, index: usize) -> Option<Font> {
+        FONTS.font(index)
     }
 
     fn today(&self, _offset: Option<typst::foundations::Duration>) -> Option<Datetime> {

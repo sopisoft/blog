@@ -7,7 +7,6 @@ edition = "2024"
 blog = { path = "../blog" }
 blog-search = { path = "../blog-search" }
 youtube-oembed = { path = "../youtube-oembed" }
-ammonia = "4"
 anyhow = "1"
 base64 = "0.23"
 axum = { version = "0.8", features = ["multipart", "ws"] }

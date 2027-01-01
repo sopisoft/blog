@@ -25,6 +25,42 @@ fn retains_inline_and_display_mathml() -> Result<()> {
 }
 
 #[test]
+fn retains_svg_and_strips_dangerous_markup() -> Result<()> {
+    let rendered = compile(Input {
+        source: r#"#html.frame(box(width: 24pt, height: 12pt, fill: blue))
+#html.elem("script")[alert(1)]
+#html.elem("a", attrs: (href: "javascript:alert(1)", onclick: "alert(1)"))[click]
+#html.elem("svg", attrs: (viewBox: "0 0 10 10", onload: "alert(1)"))[
+  #html.elem("circle", attrs: (cx: "5", cy: "5", r: "4"))
+  #html.elem("foreignObject")[#html.elem("div")[blocked]]
+]"#
+        .into(),
+        media: vec![],
+        directory: PathBuf::new(),
+        overrides: HashMap::new(),
+    })?;
+    assert!(rendered.html.contains("<svg"), "{}", rendered.html);
+    assert!(rendered.html.contains("<circle"), "{}", rendered.html);
+    assert!(
+        rendered.html.contains("viewBox=\"0 0 10 10\""),
+        "{}",
+        rendered.html
+    );
+    assert!(!rendered.html.contains("<script"), "{}", rendered.html);
+    assert!(!rendered.html.contains("alert(1)"), "{}", rendered.html);
+    assert!(!rendered.html.contains("onclick"), "{}", rendered.html);
+    assert!(!rendered.html.contains("onload"), "{}", rendered.html);
+    assert!(!rendered.html.contains("javascript:"), "{}", rendered.html);
+    assert!(
+        !rendered.html.contains("foreignObject"),
+        "{}",
+        rendered.html
+    );
+    assert!(!rendered.html.contains("blocked"), "{}", rendered.html);
+    Ok(())
+}
+
+#[test]
 fn renders_only_validated_embeds_after_sanitizing_typst_html() -> Result<()> {
     let compile_source = |source: &str| {
         compile(Input {

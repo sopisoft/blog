@@ -61,20 +61,39 @@ pub async fn search_posts(state: &App, args: Value) -> Result<Value, String> {
     let rows = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<Value>> {
         let db = rusqlite::Connection::open(db_path)?;
         let mut stmt = db.prepare(
-            "SELECT slug, title, published_at, tags FROM posts
-             WHERE title LIKE ?1 OR body LIKE ?1 OR tags LIKE ?1
-             ORDER BY published_at DESC LIMIT ?2",
+            "SELECT slug, title, published_at FROM posts
+             WHERE title LIKE ?1
+                OR body LIKE ?1
+                OR EXISTS (
+                    SELECT 1 FROM cms_post_tags
+                    WHERE cms_post_tags.slug = posts.slug
+                      AND cms_post_tags.tag LIKE ?1
+                )
+             ORDER BY published_at DESC, slug ASC LIMIT ?2",
         )?;
-        let items = stmt
+        let mut tag_stmt =
+            db.prepare("SELECT tag FROM cms_post_tags WHERE slug = ?1 ORDER BY tag")?;
+        let matches = stmt
             .query_map(rusqlite::params![pattern, limit], |row| {
-                Ok(json!({
-                    "slug": row.get::<_, String>(0)?,
-                    "title": row.get::<_, String>(1)?,
-                    "published_at": row.get::<_, String>(2)?,
-                    "tags": row.get::<_, String>(3)?,
-                }))
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                ))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        let mut items = Vec::with_capacity(matches.len());
+        for (slug, title, published_at) in matches {
+            let tags = tag_stmt
+                .query_map([&slug], |row| row.get::<_, String>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            items.push(json!({
+                "slug": slug,
+                "title": title,
+                "published_at": published_at,
+                "tags": tags,
+            }));
+        }
         Ok(items)
     })
     .await

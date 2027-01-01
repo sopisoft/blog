@@ -236,3 +236,55 @@ async fn lifecycle_and_article_crud() {
     assert_eq!(article["source"], "Updated body");
     assert_eq!(article["tags"], json!(["Rust", "short"]));
 }
+
+#[tokio::test]
+async fn search_posts_matches_title_body_and_cms_post_tags() {
+    let (_dir, state) = test_app(Some(VALID_TOKEN));
+    {
+        let db = rusqlite::Connection::open(&state.store.database).unwrap();
+        db.execute(
+            "INSERT INTO posts (slug, title, body, published_at) VALUES (?1, ?2, ?3, ?4)",
+            rusqlite::params![
+                "rust-notes",
+                "Rust Notes",
+                "Ownership and borrowing",
+                "2026-01-02T00:00:00Z"
+            ],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO cms_post_tags (slug, tag) VALUES (?1, ?2), (?1, ?3)",
+            rusqlite::params!["rust-notes", "Rust", "Systems"],
+        )
+        .unwrap();
+    }
+
+    let (status, res) = send(
+        &state,
+        Some(VALID_TOKEN),
+        None,
+        json!({
+            "jsonrpc": "2.0",
+            "id": 10,
+            "method": "tools/call",
+            "params": {
+                "name": "search_posts",
+                "arguments": { "query": "Systems" }
+            }
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(res["result"]["isError"], false, "{res}");
+    let payload: Value =
+        serde_json::from_str(res["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        payload["posts"],
+        json!([{
+            "slug": "rust-notes",
+            "title": "Rust Notes",
+            "published_at": "2026-01-02T00:00:00Z",
+            "tags": ["Rust", "Systems"],
+        }])
+    );
+}

@@ -24,7 +24,8 @@ pub fn initialize(store: &Store) -> Result<()> {
             id TEXT PRIMARY KEY NOT NULL,
             name TEXT NOT NULL,
             mime TEXT NOT NULL,
-            superseded INTEGER NOT NULL DEFAULT 0
+            superseded INTEGER NOT NULL DEFAULT 0,
+            folder TEXT NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS binary_deletions (
             id TEXT PRIMARY KEY NOT NULL
@@ -32,6 +33,10 @@ pub fn initialize(store: &Store) -> Result<()> {
     )?;
     let _ = db.execute(
         "ALTER TABLE binaries ADD COLUMN superseded INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
+    let _ = db.execute(
+        "ALTER TABLE binaries ADD COLUMN folder TEXT NOT NULL DEFAULT ''",
         [],
     );
     let pending = db
@@ -75,6 +80,15 @@ fn content_id(bytes: &[u8]) -> String {
 }
 
 pub fn persist_binary(store: &Store, name: &str, bytes: &[u8]) -> Result<String> {
+    persist_binary_in_folder(store, name, bytes, None)
+}
+
+pub fn persist_binary_in_folder(
+    store: &Store,
+    name: &str,
+    bytes: &[u8],
+    folder: Option<&str>,
+) -> Result<String> {
     let id = content_id(bytes);
     let file = store.media_dir().join(&id);
     let mut created_file = false;
@@ -88,12 +102,17 @@ pub fn persist_binary(store: &Store, name: &str, bytes: &[u8]) -> Result<String>
             Err(error) => return Err(error.into()),
         }
     }
-    let result = db(store).and_then(|db| {
-        db.execute(
+    let result = db(store).and_then(|db| match folder {
+        Some(folder) => db.execute(
+            "INSERT INTO binaries (id, name, mime, superseded, folder) VALUES (?1, ?2, ?3, 0, ?4)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, superseded = 0, folder = excluded.folder",
+            (&id, name, content_type(bytes), folder),
+        ),
+        None => db.execute(
             "INSERT INTO binaries (id, name, mime, superseded) VALUES (?1, ?2, ?3, 0)
              ON CONFLICT(id) DO UPDATE SET name = excluded.name, superseded = 0",
             (&id, name, content_type(bytes)),
-        )
+        ),
     });
     if let Err(error) = result {
         if created_file {
@@ -107,6 +126,71 @@ pub fn persist_binary(store: &Store, name: &str, bytes: &[u8]) -> Result<String>
 pub fn mark_superseded(store: &Store, id: &str) -> Result<()> {
     db(store)?.execute("UPDATE binaries SET superseded = 1 WHERE id = ?1", [id])?;
     Ok(())
+}
+
+pub fn rename_binary(store: &Store, id: &str, name: &str, fallback_mime: &str) -> Result<()> {
+    let db = db(store)?;
+    let updated = db.execute("UPDATE binaries SET name = ?1 WHERE id = ?2", (name, id))?;
+    if updated == 0 {
+        db.execute(
+            "INSERT INTO binaries (id, name, mime, superseded) VALUES (?1, ?2, ?3, 0)",
+            (id, name, fallback_mime),
+        )?;
+    }
+    Ok(())
+}
+
+pub fn move_binary_folder(
+    store: &Store,
+    id: &str,
+    folder: &str,
+    fallback_name: &str,
+    fallback_mime: &str,
+) -> Result<()> {
+    let db = db(store)?;
+    let updated = db.execute(
+        "UPDATE binaries SET folder = ?1 WHERE id = ?2",
+        (folder, id),
+    )?;
+    if updated == 0 {
+        db.execute(
+            "INSERT INTO binaries (id, name, mime, superseded, folder) VALUES (?1, ?2, ?3, 0, ?4)",
+            (id, fallback_name, fallback_mime, folder),
+        )?;
+    }
+    Ok(())
+}
+
+pub fn rename_folder_prefix(store: &Store, from: &str, to: &str) -> Result<usize> {
+    let mut db = db(store)?;
+    let tx = db.transaction()?;
+    let rows: Vec<(String, String)> = {
+        let mut stmt =
+            tx.prepare("SELECT id, folder FROM binaries WHERE folder = ?1 OR folder LIKE ?2")?;
+        let prefix = format!("{from}/%");
+        stmt.query_map((from, prefix), |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    let mut updated = 0usize;
+    for (id, current) in rows {
+        let next = if current == from {
+            to.to_owned()
+        } else if let Some(rest) = current.strip_prefix(&format!("{from}/")) {
+            if to.is_empty() {
+                rest.to_owned()
+            } else {
+                format!("{to}/{rest}")
+            }
+        } else {
+            continue;
+        };
+        tx.execute("UPDATE binaries SET folder = ?1 WHERE id = ?2", (next, id))?;
+        updated += 1;
+    }
+    tx.commit()?;
+    Ok(updated)
 }
 
 pub(super) fn queue_and_delete(store: &Store, id: &str) -> Result<StatusCode> {

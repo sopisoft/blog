@@ -22,11 +22,12 @@ pub struct LibraryAsset {
     pub binary: Media,
     pub articles: BTreeMap<String, Usage>,
     pub superseded: bool,
+    pub folder: String,
 }
 
 fn inventory(store: &Store) -> Result<BTreeMap<String, LibraryAsset>> {
     let db = db(store)?;
-    let mut statement = db.prepare("SELECT id, name, mime, superseded FROM binaries")?;
+    let mut statement = db.prepare("SELECT id, name, mime, superseded, folder FROM binaries")?;
     let assets = statement
         .query_map([], |row| {
             Ok((
@@ -37,16 +38,18 @@ fn inventory(store: &Store) -> Result<BTreeMap<String, LibraryAsset>> {
                     path: None,
                 },
                 row.get::<_, i64>(3)? != 0,
+                row.get::<_, String>(4)?,
             ))
         })?
         .map(|result| {
-            result.map(|(binary, superseded)| {
+            result.map(|(binary, superseded, folder)| {
                 (
                     binary.id.clone(),
                     LibraryAsset {
                         binary,
                         articles: BTreeMap::new(),
                         superseded,
+                        folder,
                     },
                 )
             })
@@ -68,6 +71,7 @@ fn record(
             binary,
             articles: BTreeMap::new(),
             superseded: false,
+            folder: String::new(),
         });
     set(entry.articles.entry(slug.to_owned()).or_default());
 }

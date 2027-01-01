@@ -51,7 +51,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .with_state(App {
             database,
             origin,
-            images: images::ImageUrls::new(Duration::from_mins(10)),
+            images: images::ImageUrls::new(Duration::from_secs(30 * 24 * 60 * 60)),
             embedder: blog_search::GeminiEmbedder::from_env(),
         });
     let ip = env::var("IP").unwrap_or_else(|_| "0.0.0.0".into());

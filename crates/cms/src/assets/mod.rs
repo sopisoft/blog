@@ -1,5 +1,6 @@
 mod gc;
 mod graph;
+mod page;
 mod paths;
 mod storage;
 
@@ -18,11 +19,16 @@ use crate::{
 };
 
 pub use gc::gc;
+pub use page::{
+    bulk_delete_global, bulk_move_global, delete_global, index, move_folder_global, rename_global,
+    upload_global,
+};
 pub use paths::{content_type, valid_id, valid_path};
 pub use storage::{deletion_pending, initialize};
 
 use gc::delete_unused;
-use graph::{asset, graph, is_latest_visible};
+use graph::asset;
+use page::visible_items;
 use paths::{conflict, validated_path};
 use storage::{mark_superseded, persist_binary};
 
@@ -47,16 +53,7 @@ pub async fn library(State(app): AppState, Path(slug): Path<String>) -> WebResul
     let _guard = app.write.lock().await;
     let store = &app.store;
     let article = load(store, &slug)?;
-    let mut items: Vec<_> = graph(store)?
-        .into_values()
-        .filter(is_latest_visible)
-        .collect();
-    items.sort_by(|a, b| {
-        a.binary
-            .name
-            .cmp(&b.binary.name)
-            .then_with(|| a.binary.id.cmp(&b.binary.id))
-    });
+    let items = visible_items(store)?;
     Ok(Json(serde_json::json!({
         "files": views::files(&article.metadata.media),
         "items": items.into_iter().map(|item| serde_json::json!({
@@ -72,12 +69,9 @@ pub async fn delete(State(app): AppState, Path((slug, id)): Path<(String, String
     Ok(delete_unused(&app.store, &id)?.into_response())
 }
 
-pub async fn upload(
-    State(app): AppState,
-    Path(slug): Path<String>,
+pub(super) async fn receive_upload(
     mut form: Multipart,
-) -> WebResult {
-    load(&app.store, &slug)?;
+) -> Result<(String, Vec<u8>), crate::WebError> {
     let part = form
         .next_field()
         .await
@@ -116,6 +110,12 @@ pub async fn upload(
     {
         return Err(bad("一度に追加できるファイルは１件です。"));
     }
+    Ok((name, bytes.to_vec()))
+}
+
+pub async fn upload(State(app): AppState, Path(slug): Path<String>, form: Multipart) -> WebResult {
+    load(&app.store, &slug)?;
+    let (name, bytes) = receive_upload(form).await?;
     let _guard = app.write.lock().await;
     let id = persist_binary(&app.store, &name, &bytes)?;
     Ok((StatusCode::CREATED, Json(serde_json::json!({ "id": id }))).into_response())

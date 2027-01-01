@@ -48,6 +48,20 @@ export type AuthData = {
   keys?: { id: string; label: string }[];
 };
 
+export type BinaryUsage = {
+  title: string | null;
+  draft: string | null;
+  published: string | null;
+  history: boolean;
+};
+
+export type BinaryItem = {
+  binary: Binary;
+  folder: string;
+  size: number | null;
+  articles: Record<string, BinaryUsage>;
+};
+
 export type Page =
   | EditorData
   | AuthData
@@ -55,6 +69,10 @@ export type Page =
       kind: 'index';
       articles: [string, { title: string; url_slug?: string | null }, string][];
       pending: boolean;
+    }
+  | {
+      kind: 'binaries';
+      items: BinaryItem[];
     }
   | {
       kind: 'history';

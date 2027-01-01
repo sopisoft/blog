@@ -3,17 +3,32 @@ import type { Binary } from '../types';
 
 export const MAIN_NODE_VALUE = '__main__';
 export const BUILTIN_NODE_VALUE = '__builtin__';
+export const ROOT_NODE_VALUE = '__root__';
 export const DIR_PREFIX = 'dir:';
 export const FILE_PREFIX = 'file:';
 
 type MutableFolder = {
   folders: Map<string, MutableFolder>;
-  files: { name: string; file: Binary }[];
+  files: { name: string; id: string }[];
 };
+
+function ensureFolder(root: MutableFolder, parts: string[]): MutableFolder {
+  let folder = root;
+  for (const part of parts) {
+    if (!part) continue;
+    let next = folder.folders.get(part);
+    if (!next) {
+      next = { folders: new Map(), files: [] };
+      folder.folders.set(part, next);
+    }
+    folder = next;
+  }
+  return folder;
+}
 
 function toTreeNodes(folder: MutableFolder, prefix: string): TreeNodeData[] {
   const dirs: TreeNodeData[] = [...folder.folders]
-    .sort(([a], [b]) => a.localeCompare(b))
+    .toSorted(([a], [b]) => a.localeCompare(b))
     .map(([name, child]) => {
       const nextPrefix = `${prefix}${name}/`;
       return {
@@ -24,36 +39,38 @@ function toTreeNodes(folder: MutableFolder, prefix: string): TreeNodeData[] {
     });
 
   const leaves: TreeNodeData[] = folder.files
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map(({ name, file }) => ({
-      value: `${FILE_PREFIX}${file.id}`,
+    .toSorted((a, b) => a.name.localeCompare(b.name))
+    .map(({ name, id }) => ({
+      value: `${FILE_PREFIX}${id}`,
       label: name,
     }));
 
   return [...dirs, ...leaves];
 }
 
-export function buildTreeData(files: Binary[]): TreeNodeData[] {
+export function buildFolderTreeNodes(
+  entries: { id: string; path: string }[],
+  emptyFolders: string[] = []
+): TreeNodeData[] {
   const root: MutableFolder = { folders: new Map(), files: [] };
-  for (const file of files) {
-    const parts = file.path.split('/');
-    const name = parts.pop() ?? file.name;
-    let folder = root;
-    for (const part of parts) {
-      let next = folder.folders.get(part);
-      if (!next) {
-        next = { folders: new Map(), files: [] };
-        folder.folders.set(part, next);
-      }
-      folder = next;
-    }
-    folder.files.push({ name, file });
+  for (const folder of emptyFolders) {
+    const trimmed = folder.trim().replace(/^\/+|\/+$/g, '');
+    if (trimmed) ensureFolder(root, trimmed.split('/'));
   }
+  for (const entry of entries) {
+    const parts = entry.path.split('/');
+    const name = parts.pop() ?? entry.path;
+    const folder = ensureFolder(root, parts);
+    folder.files.push({ name, id: entry.id });
+  }
+  return toTreeNodes(root, '');
+}
 
+export function buildTreeData(files: Binary[]): TreeNodeData[] {
   return [
     { value: MAIN_NODE_VALUE, label: 'main.typ' },
     { value: BUILTIN_NODE_VALUE, label: 'builtin.typ' },
-    ...toTreeNodes(root, ''),
+    ...buildFolderTreeNodes(files.map((file) => ({ id: file.id, path: file.path }))),
   ];
 }
 
@@ -93,6 +110,45 @@ export function resolveDropMove(
   const newPath = `${targetFolder}${baseName}`;
   if (newPath === file.path) return null;
   return { id, newPath };
+}
+
+export type BinaryDropAction =
+  | { kind: 'move-file'; id: string; targetFolder: string }
+  | { kind: 'move-folder'; from: string; to: string };
+
+export function resolveBinaryDrop(
+  draggedNode: string,
+  targetNode: string,
+  _position: 'before' | 'after' | 'inside',
+  folderOf: (id: string) => string | undefined
+): BinaryDropAction | null {
+  let targetFolder: string | null = null;
+  if (targetNode === ROOT_NODE_VALUE) {
+    targetFolder = '';
+  } else if (targetNode.startsWith(DIR_PREFIX)) {
+    targetFolder = targetNode.slice(DIR_PREFIX.length).replace(/\/$/, '');
+  } else if (targetNode.startsWith(FILE_PREFIX)) {
+    const targetId = targetNode.slice(FILE_PREFIX.length);
+    targetFolder = folderOf(targetId) ?? null;
+  }
+  if (targetFolder === null) return null;
+
+  if (draggedNode.startsWith(FILE_PREFIX)) {
+    const id = draggedNode.slice(FILE_PREFIX.length);
+    const current = folderOf(id);
+    if (current === undefined || current === targetFolder) return null;
+    return { kind: 'move-file', id, targetFolder };
+  }
+
+  if (draggedNode.startsWith(DIR_PREFIX)) {
+    const from = draggedNode.slice(DIR_PREFIX.length).replace(/\/$/, '');
+    const leaf = from.split('/').pop() ?? from;
+    const to = targetFolder === '' ? leaf : `${targetFolder}/${leaf}`;
+    if (!from || to === from || to.startsWith(`${from}/`)) return null;
+    return { kind: 'move-folder', from, to };
+  }
+
+  return null;
 }
 
 const EDITABLE_EXTENSIONS = ['.typ', '.bib', '.txt', '.md', '.json', '.toml', '.yaml', '.yml', '.csv', '.css'];

@@ -96,6 +96,23 @@
   color: var(--mantine-color-indigo-light-color);
 }
 
+.ide-tree-row[data-os-drop='true'] {
+  background: var(--mantine-color-teal-light);
+}
+
+.binaries-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 52rem) {
+  .binaries-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .ide-file-inspector {
   border-top: 1px solid var(--mantine-color-default-border);
   overflow-y: auto;

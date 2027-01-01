@@ -19,6 +19,7 @@ import {
 import AlertTriangle from 'lucide-react/icons/alert-triangle';
 import Check from 'lucide-react/icons/check';
 import Copy from 'lucide-react/icons/copy';
+import Files from 'lucide-react/icons/files';
 import KeyRound from 'lucide-react/icons/key-round';
 import LogOut from 'lucide-react/icons/log-out';
 import Pencil from 'lucide-react/icons/pencil';
@@ -60,6 +61,9 @@ export function IndexPage({
           </Badge>
         </Group>
         <Group gap="xs">
+          <Button component={Link} to="/binaries" variant="default" size="sm" leftSection={<Files size={15} />}>
+            バイナリ一覧
+          </Button>
           <Button component={Link} to="/auth/keys" variant="default" size="sm" leftSection={<KeyRound size={15} />}>
             パスキーを管理
           </Button>

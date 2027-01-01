@@ -5,7 +5,7 @@ import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import type { Page } from '../types';
 
 const api = new URL(process.env.CMS_API_URL ?? `http://127.0.0.1:${process.env.CMS_BACKEND_PORT ?? 3002}`);
-const pageRoute = /^\/(?:auth(?:\/keys)?|articles(?:\/[-a-z0-9]+(?:\/history\/[a-f0-9]+)?)?)?$/;
+const pageRoute = /^\/(?:auth(?:\/keys)?|binaries|articles(?:\/[-a-z0-9]+(?:\/history\/[a-f0-9]+)?)?)?$/;
 const forwardedHeaders = [
   'accept',
   'authorization',

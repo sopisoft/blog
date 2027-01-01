@@ -201,6 +201,16 @@ async fn serve() -> Result<()> {
         .route("/embeds/youtube/{id}", get(youtube_oembed::dimensions))
         .route("/media/builtin.typ", get(handlers::media::builtin))
         .route("/media/{id}", get(handlers::media::media))
+        .route("/binaries", get(assets::index))
+        .route(
+            "/binaries/upload",
+            post(assets::upload_global).layer(DefaultBodyLimit::max(assets::MAX_MEDIA + 65536)),
+        )
+        .route("/binaries/bulk-move", post(assets::bulk_move_global))
+        .route("/binaries/bulk-delete", post(assets::bulk_delete_global))
+        .route("/binaries/move-folder", post(assets::move_folder_global))
+        .route("/binaries/{id}/rename", post(assets::rename_global))
+        .route("/binaries/{id}/delete", post(assets::delete_global))
         .route("/sync", post(handlers::articles::retry_sync))
         .route("/auth/keys", get(auth::keys))
         .route("/auth/keys/{id}/remove", post(auth::remove_key))

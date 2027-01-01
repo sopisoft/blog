@@ -1,22 +1,15 @@
-use std::{
-    collections::{HashMap, VecDeque},
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{collections::HashMap, time::Duration};
 
 use lol_html::{RewriteStrSettings, element, rewrite_str};
 use moka::sync::Cache;
 use uuid::Uuid;
 
-const MAX_URLS_PER_IMAGE: usize = 32;
 const CACHE_CAPACITY: u64 = 50_000;
-
-type ImageQueue = Arc<Mutex<VecDeque<String>>>;
 
 #[derive(Clone)]
 pub struct ImageUrls {
     tokens: Cache<String, String>,
-    by_image: Cache<String, ImageQueue>,
+    by_image: Cache<String, String>,
 }
 
 impl ImageUrls {
@@ -28,7 +21,7 @@ impl ImageUrls {
                 .build(),
             by_image: Cache::builder()
                 .max_capacity(CACHE_CAPACITY)
-                .time_to_idle(ttl)
+                .time_to_live(ttl)
                 .build(),
         }
     }
@@ -36,29 +29,22 @@ impl ImageUrls {
     pub fn get(&self, token: &str) -> Option<String> {
         let id = self.tokens.get(token)?;
         let active = self.by_image.get(&id)?;
-        // A token also loses validity if its image queue was evicted.
-        active
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|active_token| active_token == token)
-            .then_some(id)
+        (active == token).then_some(id)
     }
 
     fn issue(&self, id: &str) -> String {
-        let active = self.by_image.get_with(id.to_owned(), ImageQueue::default);
-        let mut active = active.lock().unwrap();
-        active.retain(|token| self.tokens.contains_key(token));
-        if active.len() >= MAX_URLS_PER_IMAGE
-            && let Some(token) = active.back()
-        {
-            return token.clone();
+        let token = self.by_image.get_with(id.to_owned(), || {
+            let token = Uuid::new_v4().simple().to_string();
+            self.tokens.insert(token.clone(), id.to_owned());
+            token
+        });
+        if self.tokens.contains_key(&token) {
+            return token;
         }
-
-        let token = Uuid::new_v4().simple().to_string();
-        self.tokens.insert(token.clone(), id.to_owned());
-        active.push_back(token.clone());
-        token
+        let fresh = Uuid::new_v4().simple().to_string();
+        self.tokens.insert(fresh.clone(), id.to_owned());
+        self.by_image.insert(id.to_owned(), fresh.clone());
+        fresh
     }
 
     pub fn rewrite(&self, html: &str) -> Result<String, lol_html::errors::RewritingError> {
@@ -100,9 +86,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn public_images_use_fresh_tokens_and_internal_download_links_are_unwrapped() {
-        let urls = ImageUrls::new(Duration::from_mins(10));
+    fn public_images_reuse_single_token_and_unwrap_download_links() {
+        let urls = ImageUrls::new(Duration::from_secs(30 * 24 * 60 * 60));
         let id = "a".repeat(32);
+        let other_id = "b".repeat(32);
         let html = format!(r#"<img src="/media/{id}"><a href="/media/{id}">Caption</a>"#);
         let first = urls.rewrite(&html).unwrap();
         let second = urls.rewrite(&html).unwrap();
@@ -111,46 +98,24 @@ mod tests {
             .nth(1)
             .unwrap()
             .trim_start_matches("/media/");
-        let image = urls.get(token).unwrap();
-        assert_eq!(image, id);
-        assert_ne!(first, second);
+        assert_eq!(urls.get(token).as_deref(), Some(id.as_str()));
+        assert_eq!(first, second);
         assert!(!first.contains(&id));
         assert!(first.ends_with(">Caption"));
         assert!(urls.get(&id).is_none());
+        assert_ne!(urls.issue(&id), urls.issue(&other_id));
     }
 
     #[test]
-    fn issuing_at_the_limit_reuses_the_newest_url_without_revoking_existing_urls() {
-        let urls = ImageUrls::new(Duration::from_mins(10));
+    fn image_tokens_expire_and_rotate() {
+        let urls = ImageUrls::new(Duration::from_millis(10));
         let id = "a".repeat(32);
-        let other = urls.issue(&"b".repeat(32));
-        let tokens: Vec<_> = (0..MAX_URLS_PER_IMAGE).map(|_| urls.issue(&id)).collect();
-        assert_eq!(
-            tokens
-                .iter()
-                .collect::<std::collections::HashSet<_>>()
-                .len(),
-            MAX_URLS_PER_IMAGE
-        );
-        assert_eq!(urls.issue(&id), *tokens.last().unwrap());
-        for token in tokens {
-            assert_eq!(urls.get(&token).as_deref(), Some(id.as_str()));
-        }
-        assert!(urls.get(&other).is_some());
-    }
-
-    #[test]
-    fn image_tokens_expire() {
-        let urls = ImageUrls::new(Duration::from_millis(1));
-        let output = urls
-            .rewrite(&format!(r#"<img src="/media/{}">"#, "a".repeat(32)))
-            .unwrap();
-        let token = output
-            .split('"')
-            .nth(1)
-            .unwrap()
-            .trim_start_matches("/media/");
-        std::thread::sleep(Duration::from_millis(20));
-        assert!(urls.get(token).is_none());
+        let first = urls.issue(&id);
+        assert_eq!(urls.get(&first).as_deref(), Some(id.as_str()));
+        std::thread::sleep(Duration::from_millis(30));
+        assert!(urls.get(&first).is_none());
+        let rotated = urls.issue(&id);
+        assert_ne!(first, rotated);
+        assert_eq!(urls.get(&rotated).as_deref(), Some(id.as_str()));
     }
 }
